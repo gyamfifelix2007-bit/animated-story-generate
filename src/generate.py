@@ -5,7 +5,6 @@ import os
 import random
 import shutil
 import subprocess
-import wave
 from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont
@@ -14,11 +13,14 @@ ROOT = Path(__file__).resolve().parents[1]
 WORK = ROOT / "work"
 OUT = ROOT / "output"
 
-# Render a lightweight 2D animation at a low internal resolution, then upscale.
+# Lightweight frame-by-frame 2D animation. The final video is 720p.
 WIDTH, HEIGHT, FPS = 640, 360, 8
 FINAL_WIDTH, FINAL_HEIGHT = 1280, 720
 
-TITLE = os.environ.get("STORY_TITLE", "The Last Light").strip() or "The Last Light"
+TITLE = os.environ.get(
+    "STORY_TITLE",
+    "The Last 10 Minutes Before Humanity Disappears"
+).strip() or "The Last 10 Minutes Before Humanity Disappears"
 TARGET_MINUTES = max(5, min(20, int(os.environ.get("TARGET_MINUTES", "10"))))
 SEED = sum(ord(c) for c in TITLE)
 random.seed(SEED)
@@ -26,31 +28,35 @@ random.seed(SEED)
 WORK.mkdir(exist_ok=True)
 OUT.mkdir(exist_ok=True)
 
+# A complete story written for this title. Each chapter becomes its own
+# animation clip and its own Clipchamp narration section.
 CHAPTERS = [
-    ("The ordinary morning",
-     "The city woke beneath a pale morning sky. Buses rolled through familiar streets, shopkeepers lifted their shutters, and families made plans for the evening. Alex was halfway to work when every screen in the city flickered at once. For one strange second, every clock showed the same impossible message: ten minutes remain. People laughed, thinking it was a prank. Then the power went out, and the laughter stopped."),
-    ("The warning",
-     "Phones began ringing across the city. A calm emergency broadcast repeated the same warning, but no one could explain what was coming. Alex called home. The connection broke before the call could finish. Around the streets, strangers stared at the sky as a dark line spread across the clouds. The countdown continued. Alex decided to reach home, even as the roads filled with frightened people."),
-    ("A city in panic",
-     "Traffic locked every major road. Some people ran toward the hills, while others searched for loved ones. Alex helped an elderly neighbour across a fallen sign and guided a lost child toward a community shelter. The warning had given everyone a deadline, but it had not told them what to do. In the middle of the confusion, helping one person became the only thing that made sense."),
-    ("The impossible signal",
-     "A public screen suddenly came back to life. It showed a map covered in bright points, each one representing a place where people were still connected to the emergency network. A message followed: the signal was not a countdown to an explosion. It was a countdown to a global shutdown. No one knew whether the message was genuine, but Alex noticed one location pulsing more brightly than the others."),
-    ("The journey",
-     "Alex and the child followed the signal through quiet side streets. Above them, the clouds twisted into a vast spiral. Windows reflected a strange silver light. At every corner they met people making difficult choices: some searched for family, some offered shelter, and some simply stood still. The city felt unfamiliar, but small acts of courage kept appearing in the darkness."),
-    ("The people underground",
-     "The signal led them to an old underground station. Inside, volunteers had gathered people around a battery-powered radio. An engineer explained that the network had detected an unknown event affecting every communication system on Earth. The shutdown might last seconds or it might never end. The only useful information was coming from a remote relay station beyond the city."),
-    ("The final message",
-     "The engineer played a recording from the relay station. A scientist said the event could be stopped, but only if someone restored a manual connection before the countdown reached zero. The route was dangerous, and the station was already losing power. Alex looked at the people gathered underground. No one could promise success. Still, the group decided that doing nothing was not an option."),
-    ("Across the dark",
-     "Alex, the engineer and two volunteers crossed the city carrying a portable power unit. Streetlights faded one by one. The sky grew brighter, not darker, as if dawn were rising in the wrong direction. They helped one another over broken walls and through flooded tunnels. Every obstacle cost time. Every time someone stumbled, another person reached back to help."),
-    ("The relay station",
-     "At last they reached the relay station on a hill above the city. Its doors were locked, and the control room was almost dark. The engineer opened the emergency panel while Alex connected the power unit. A warning appeared on the screen: the manual connection would work only once. The group had seconds to decide whether to trust the message and complete the circuit."),
-    ("The choice",
-     "Alex remembered the people in the station below, the child waiting for family, and the strangers who had chosen to help. The engineer gave the signal. Alex pulled the lever. For a moment, the entire world seemed to hold its breath. Then the relay lights came alive, one after another, sending a pulse across the map."),
-    ("After the silence",
-     "The countdown reached zero. Nothing exploded. The strange light slowly faded from the clouds, and distant power grids began to return. Phones rang, radios crackled and people heard familiar voices again. The world had not disappeared. It had come frighteningly close to losing the systems people depended on, and it had been saved by cooperation rather than one perfect hero."),
-    ("What remains",
-     "Years later, people still told stories about those ten minutes. Some remembered the fear; others remembered the strangers who became friends. Alex remembered the simple lesson at the centre of it all: when the future becomes uncertain, the choices people make for one another still matter. The countdown had ended, but the story of what humanity could do together was only beginning.")
+    ("00: The ordinary day",
+     "At 8:17 in the morning, the world was doing what it always did. Trains crossed crowded cities. Children hurried into classrooms. Shopkeepers lifted metal shutters, and millions of people checked their phones before breakfast. In a small apartment above a busy street, a young man named Alex was looking for his keys. His sister Maya was already waiting outside. Then every phone in the building vibrated at exactly the same moment. Every television switched to a black screen. A white number appeared, followed by a sentence that made no sense: TEN MINUTES UNTIL HUMANITY DISAPPEARS. People stared. Some laughed. A few began recording. Then the same message appeared on billboards, airport screens, traffic lights, and computers across the planet. It was not a local warning. It was everywhere."),
+    ("01: The first minute",
+     "At first, people searched for an explanation. Governments called it a cyberattack. News presenters asked viewers to remain calm. Scientists checked their instruments and found no earthquake, no asteroid, and no warning from space. Alex tried to call Maya, who was only a few streets away, but the call would not connect. The countdown continued on every screen. Nine minutes. In the street, drivers abandoned their cars and ran toward open spaces. A woman pulled her child away from a crossing. A bus stopped in the middle of an intersection. The city had not been attacked, but the fear was real. For the first time, millions of people were looking at the same clock and wondering whether they would see the next minute."),
+    ("02: The world looks up",
+     "The sky began to change. Thin silver lines appeared above the clouds, stretching from one horizon to the other. They did not move like aircraft trails. They formed a pattern, as if an invisible hand were drawing a net around the Earth. Observatories on different continents reported the same strange signal. The lines were not objects in the atmosphere. They were appearing in the images captured by cameras and telescopes. Alex reached the main road and saw people pointing upward. Some prayed. Some shouted at the sky. Others stood completely still. Then a deep vibration passed through the buildings. Windows rattled, streetlights blinked, and the countdown dropped below eight minutes."),
+    ("03: A message from everywhere",
+     "A voice interrupted every radio station. It spoke in dozens of languages, but the message was the same. It said that a phenomenon called the Quiet had reached the planet. It was not a weapon and it was not alive. It was a wave moving through space, switching off the signals that allowed matter, energy, and information to remain connected. The voice warned that when the wave completed its passage, the physical world would lose its structure. The broadcast ended before anyone could ask a question. Scientists argued that the explanation was impossible. But the silver lines were spreading, and the ground beneath the city had begun to tremble. Alex finally received one short message from Maya: I am at the old station. Find me."),
+    ("04: The streets fill",
+     "Alex ran toward the station. Around him, the city was coming apart in small, frightening ways. Traffic lights showed every colour at once. Digital signs displayed the same countdown. Elevators stopped between floors, and people helped one another climb the stairs. A delivery rider dropped his bicycle and carried an injured stranger toward a doorway. A shopkeeper opened his doors and let frightened families shelter inside. There was no single direction in which to run. Every road was crowded, and every person had someone they wanted to find. Alex pushed through the crowd, calling Maya's name. With six minutes remaining, the lights above the city began to go out one district at a time."),
+    ("05: The last connection",
+     "At the old station, Alex found Maya beside a group of strangers gathered around a battery-powered radio. An engineer named Nia had been listening to emergency frequencies. She had discovered something unexpected: the Quiet was moving in pulses, and a weak signal was coming from a research facility outside the city. The signal repeated a short sequence every few seconds. Nia believed it was a message from a team that had found a way to interrupt the wave. The facility was too far to reach on foot before the countdown ended. But the old station still had an emergency transmitter. If they could send the signal back through the network, perhaps other stations could repeat it. It was a desperate idea, but it was the only idea they had."),
+    ("06: The choice",
+     "Nia explained the risk. The transmitter needed more power than the station could provide. A portable power unit was stored in a maintenance building across the flooded lower road. Someone would have to retrieve it, carry it back, and connect it by hand. The route was dangerous, and the countdown showed four minutes. Alex looked at Maya. She was frightened, but she did not ask him to stay. Around them, people began to volunteer. A mechanic offered a trolley. A nurse gathered supplies. Two teenagers held emergency lights while an older man marked the safest route on a paper map. No one knew whether the plan would work. They only knew that waiting for the end would not save anyone."),
+    ("07: Through the dark",
+     "Alex, Nia, and the mechanic crossed the lower road as water rose around their shoes. The silver pattern overhead pulsed brighter. For a moment, every sound disappeared. Then the city returned in a rush: alarms, footsteps, distant voices, and the crackle of failing speakers. They reached the maintenance building and found the power unit behind a jammed security door. The mechanic forced it open while Alex pulled the heavy unit onto the trolley. A section of ceiling collapsed behind them. They escaped into the street just as another wave of darkness passed through the buildings. Three minutes remained. Back at the station, Maya kept the transmitter ready and repeated the signal so the others would know they were coming."),
+    ("08: The signal",
+     "The group reached the station and connected the power unit. Nia entered the repeating sequence into the transmitter. At first, nothing happened. Then a tiny green light appeared. One signal became two. Two became dozens as other emergency stations across the city received the pattern and repeated it. On the radio, voices from distant countries began reporting the same response. The signal was spreading farther than anyone expected. But the Quiet was still approaching. The silver lines had joined into a glowing circle above the horizon. The transmitter began to overheat. Nia warned that they could send the sequence only once more before the equipment failed. Alex watched the countdown. Less than two minutes remained."),
+    ("09: The final minute",
+     "The radio filled with voices. A station in another country had received the signal. Then another. Then a research team confirmed that the repeating sequence was disturbing the Quiet's pattern. It was not stopping the wave, but it was breaking its perfect rhythm. Nia adjusted the transmitter while Alex held the power cable in place. Maya stood beside them, counting each second aloud. The lights went out. The station fell into darkness, except for the small green signal on the control panel. For several long moments, nobody moved. Then the radio crackled with one clear sentence: THE PATTERN IS BREAKING. The countdown reached thirty seconds. Above the city, the silver circle began to fracture into separate points of light."),
+    ("10: Zero",
+     "Ten seconds. Nine. Eight. The entire world seemed to become silent. Alex held the cable. Nia watched the signal. Maya closed her eyes. Three. Two. One. Zero. The screen went black. For a moment, there was nothing: no alarms, no radio, no distant traffic. Then a single light flickered above the station. Another appeared across the road. The radio clicked, and a voice whispered that the wave had passed. The silver lines dissolved from the sky. The buildings remained. The streets remained. People were still there. Humanity had not disappeared. The countdown had not been a prediction of an unavoidable ending. It had been the final warning that gave people a chance to act together."),
+    ("11: The morning after",
+     "When daylight returned, the world was damaged but alive. Communication networks slowly came back online. Families found one another in shelters and stations. Emergency crews moved through the streets, helping those who had been injured. Scientists later said the signal had disrupted the Quiet long enough for it to pass without completing its destructive pattern. No one could prove why the sequence worked, or whether it would work again. Alex and Maya walked home as the first sunlight reached the rooftops. They passed the same shopkeepers, drivers, and strangers they had seen during the countdown. Nobody looked quite the same. The world had spent ten minutes believing it was about to end. And in those ten minutes, people had discovered what mattered most."),
+    ("12: What the countdown left behind",
+     "Years later, the story was still told. Some remembered the impossible message on their screens. Others remembered the silver sky, the darkness, and the moment the radio came back to life. Alex remembered the people who had helped without asking who deserved to be saved. The event changed how the world prepared for disasters. Cities built stronger emergency networks, and communities learned to work together before a crisis arrived. But the lesson was not really about technology. It was about the choices made when time was running out. The world had nearly lost everything. It survived because ordinary people shared what they had, trusted one another, and acted while there was still time. The countdown reached zero. Humanity did not.")
 ]
 
 
@@ -72,155 +78,168 @@ def font(size, bold=False):
     return ImageFont.load_default()
 
 
-def wrap(draw, text, fnt, max_width):
-    words, lines, line = text.split(), [], ""
-    for word in words:
-        test = (line + " " + word).strip()
-        if draw.textbbox((0, 0), test, font=fnt)[2] <= max_width:
-            line = test
-        else:
-            if line:
-                lines.append(line)
-            line = word
-    if line:
-        lines.append(line)
-    return lines
+def srt_time(seconds):
+    ms = int(round(seconds * 1000))
+    h, ms = divmod(ms, 3600000)
+    m, ms = divmod(ms, 60000)
+    s, ms = divmod(ms, 1000)
+    return f"{h:02}:{m:02}:{s:02},{ms:03}"
 
 
-def build_story():
-    # Aim for a useful narration length. Expand with varied, story-relevant beats.
-    target_words = TARGET_MINUTES * 145
-    scenes = [(name, text) for name, text in CHAPTERS]
-    additions = [
-        "Around them, the city changed by the minute. Familiar places became strange, and every new sound made people look toward the horizon. Alex kept moving, because stopping meant giving fear too much room.",
-        "The people they met did not agree about what was happening. Some were certain they understood it; others admitted they were afraid. The group learned to separate what they knew from what they only hoped was true.",
-        "A small decision made a larger difference than anyone expected. Someone shared a bottle of water, someone else carried a bag, and another person stayed behind to guide families toward safety. These ordinary choices became the strength of the journey.",
-        "Alex thought about how quickly an ordinary day could become unforgettable. The people in the streets had different lives and different worries, but the same uncertain future now connected them.",
-    ]
-    count = sum(len(p.split()) for _, p in scenes)
-    i = 0
-    while count < target_words:
-        name, paragraph = scenes[i % len(scenes)]
-        extra = additions[i % len(additions)]
-        scenes[i % len(scenes)] = (name, paragraph + " " + extra)
-        count += len(extra.split())
-        i += 1
-    return scenes
-
-
-def draw_background(draw, scene_index, t):
+def draw_gradient(draw, scene_index):
     palettes = [
-        ((15, 25, 48), (79, 92, 126)),
-        ((32, 22, 46), (126, 67, 77)),
-        ((8, 38, 54), (49, 102, 111)),
-        ((37, 28, 29), (132, 82, 58)),
+        ((8, 15, 34), (51, 73, 111)),
+        ((24, 12, 30), (117, 53, 65)),
+        ((5, 28, 43), (37, 92, 110)),
+        ((30, 20, 18), (119, 78, 51)),
+        ((7, 17, 32), (70, 81, 112)),
     ]
     top, bottom = palettes[scene_index % len(palettes)]
     for y in range(HEIGHT):
         f = y / HEIGHT
-        c = tuple(int(top[k] * (1-f) + bottom[k] * f) for k in range(3))
-        draw.line((0, y, WIDTH, y), fill=c)
+        color = tuple(int(top[k] * (1 - f) + bottom[k] * f) for k in range(3))
+        draw.line((0, y, WIDTH, y), fill=color)
 
-    # Distant moon / glow and layered skyline
-    glow_x = int(480 + 18 * math.sin(t * 0.35 + scene_index))
-    draw.ellipse((glow_x-52, 35, glow_x+52, 139), fill=(255, 204, 145))
-    draw.ellipse((glow_x-68, 19, glow_x+68, 155), outline=(255, 220, 180), width=2)
-    horizon = 245
-    x = 0
-    rng = random.Random(SEED + scene_index * 31)
+
+def draw_city(draw, scene_index, t):
+    horizon = 250
+    rng = random.Random(SEED + scene_index * 47)
+    x = -5
     while x < WIDTH:
-        w = rng.randint(25, 64)
-        h = rng.randint(45, 145)
-        draw.rectangle((x, horizon-h, x+w, horizon), fill=(13, 19, 34))
-        for wx in range(x+5, x+w-3, 10):
-            for wy in range(horizon-h+10, horizon-7, 15):
-                if rng.random() > 0.48:
-                    draw.rectangle((wx, wy, wx+3, wy+5), fill=(255, 202, 125))
+        w = rng.randint(25, 58)
+        h = rng.randint(55, 150)
+        shade = rng.randint(10, 25)
+        draw.rectangle((x, horizon - h, x + w, horizon), fill=(shade, shade + 5, shade + 15))
+        for wx in range(x + 5, x + w - 3, 10):
+            for wy in range(horizon - h + 12, horizon - 8, 16):
+                if rng.random() > 0.45:
+                    draw.rectangle((wx, wy, wx + 3, wy + 5), fill=(255, 190, 112))
         x += w + 4
-    draw.rectangle((0, horizon, WIDTH, HEIGHT), fill=(12, 17, 28))
-    # Ground perspective lines
-    for j in range(7):
-        y = horizon + 15 + j*j*2
-        draw.line((0, y, WIDTH, y), fill=(37, 46, 61), width=1)
+    draw.rectangle((0, horizon, WIDTH, HEIGHT), fill=(10, 14, 25))
+    for j in range(6):
+        y = horizon + 16 + j * j * 3
+        draw.line((0, y, WIDTH, y), fill=(36, 47, 65), width=1)
+
+    # The strange silver pattern changes as the countdown advances.
+    if scene_index >= 2:
+        for k in range(5):
+            xx = int((k * 155 + 35 + math.sin(t * 0.5 + k) * 12) % WIDTH)
+            draw.line((xx, 0, xx + 70, 150), fill=(160, 202, 232), width=2)
+        glow = 20 + int(12 * (1 + math.sin(t * 2)))
+        draw.ellipse((470 - glow, 45 - glow, 470 + glow, 45 + glow),
+                     outline=(190, 220, 255), width=2)
 
 
-def draw_stickman(draw, x, ground, scale, phase, action, facing=1):
-    """Draw one expressive white stickman with animated limbs."""
-    head_r = int(13 * scale)
-    torso = 43 * scale
-    leg = 35 * scale
-    arm = 29 * scale
-    bob = math.sin(phase * 2) * 2.5 * scale
-    head_y = ground - torso - leg - head_r*2 + bob
-    cx = x
-    white = (247, 249, 255)
-    outline = (18, 24, 38)
-    width = max(3, int(5 * scale))
+def draw_stickman(draw, x, ground, scale, phase, action, facing=1, accent=(255, 255, 255)):
+    """Expressive white stick figure with visibly changing body poses."""
+    r = max(6, int(12 * scale))
+    torso = 35 * scale
+    limb = 27 * scale
+    bob = math.sin(phase * 2.2) * 2.5 * scale
+    head_y = ground - torso - 30 * scale - 2 * r + bob
+    cx = int(x)
+    white = accent
+    dark = (13, 19, 32)
+    lw = max(2, int(4 * scale))
 
-    # Head and face
-    draw.ellipse((cx-head_r, head_y, cx+head_r, head_y+head_r*2),
-                 fill=white, outline=outline, width=max(1, int(2*scale)))
-    eye_y = head_y + head_r*0.85
-    eye_x = cx + facing * head_r * 0.35
-    draw.ellipse((eye_x-2*scale, eye_y-2*scale, eye_x+1*scale, eye_y+1*scale), fill=outline)
-    draw.arc((cx-5*scale, head_y+head_r*0.85, cx+6*scale, head_y+head_r*1.55),
-             start=15, end=150, fill=outline, width=max(1, int(1.5*scale)))
-
-    shoulder = (cx, head_y + head_r*2 + 2*scale)
-    hip = (cx, shoulder[1] + torso)
-    draw.line((shoulder, hip), fill=white, width=width)
-
-    swing = math.sin(phase * 2.5)
-    if action == "run":
-        left_arm = (cx - arm*0.65, shoulder[1] + swing*arm*0.65)
-        right_arm = (cx + arm*0.65, shoulder[1] - swing*arm*0.65)
-        left_foot = (cx - leg*0.75, ground - max(0, swing)*leg*0.55)
-        right_foot = (cx + leg*0.75, ground - max(0, -swing)*leg*0.55)
-    elif action == "point":
-        left_arm = (cx - arm*0.55, shoulder[1] + arm*0.55)
-        right_arm = (cx + arm*1.35, shoulder[1] - arm*0.65)
-        left_foot, right_foot = (cx-13*scale, ground), (cx+13*scale, ground)
-    elif action == "raise":
-        left_arm = (cx - arm*0.9, shoulder[1] - arm*0.95)
-        right_arm = (cx + arm*0.9, shoulder[1] - arm*0.95)
-        left_foot, right_foot = (cx-13*scale, ground), (cx+13*scale, ground)
-    elif action == "walk":
-        left_arm = (cx - arm*0.7, shoulder[1] - swing*arm*0.45)
-        right_arm = (cx + arm*0.7, shoulder[1] + swing*arm*0.45)
-        left_foot = (cx - 12*scale - swing*leg*0.45, ground - max(0, swing)*leg*0.35)
-        right_foot = (cx + 12*scale + swing*leg*0.45, ground - max(0, -swing)*leg*0.35)
+    # Head, eyes and mouth
+    draw.ellipse((cx-r, head_y, cx+r, head_y+2*r), fill=white, outline=dark, width=2)
+    eye_y = head_y + r * 0.82
+    eye_x = cx + facing * r * 0.34
+    draw.ellipse((eye_x-1.8*scale, eye_y-1.8*scale, eye_x+1.8*scale, eye_y+1.8*scale), fill=dark)
+    if action in ("scared", "shock"):
+        draw.ellipse((cx-3*scale, head_y+1.12*r, cx+3*scale, head_y+1.55*r), outline=dark, width=2)
     else:
-        left_arm = (cx - arm*0.65, shoulder[1] + arm*0.75)
-        right_arm = (cx + arm*0.65, shoulder[1] + arm*0.75)
-        left_foot, right_foot = (cx-13*scale, ground), (cx+13*scale, ground)
+        draw.arc((cx-5*scale, head_y+r, cx+5*scale, head_y+1.55*r),
+                 start=15, end=155, fill=dark, width=2)
 
-    draw.line((shoulder, left_arm), fill=white, width=width)
-    draw.line((shoulder, right_arm), fill=white, width=width)
-    draw.ellipse((left_arm[0]-3*scale, left_arm[1]-3*scale,
-                  left_arm[0]+3*scale, left_arm[1]+3*scale), fill=white)
-    draw.ellipse((right_arm[0]-3*scale, right_arm[1]-3*scale,
-                  right_arm[0]+3*scale, right_arm[1]+3*scale), fill=white)
-    draw.line((hip, left_foot), fill=white, width=width)
-    draw.line((hip, right_foot), fill=white, width=width)
-    draw.line((left_foot, (left_foot[0]+8*scale, left_foot[1])), fill=white, width=width)
-    draw.line((right_foot, (right_foot[0]+8*scale, right_foot[1])), fill=white, width=width)
+    shoulder = (cx, head_y + 2*r)
+    hip = (cx, shoulder[1] + torso)
+    draw.line((shoulder, hip), fill=white, width=lw)
+    swing = math.sin(phase * 3.0)
+
+    if action == "run":
+        arms = ((cx-limb, shoulder[1]-swing*limb*.55),
+                (cx+limb, shoulder[1]+swing*limb*.55))
+        feet = ((cx-18*scale-swing*limb*.65, ground-max(0, swing)*15*scale),
+                (cx+18*scale+swing*limb*.65, ground-max(0, -swing)*15*scale))
+    elif action == "point":
+        arms = ((cx-limb*.7, shoulder[1]+limb*.65),
+                (cx+limb*1.45, shoulder[1]-limb*.55))
+        feet = ((cx-12*scale, ground), (cx+12*scale, ground))
+    elif action == "raise":
+        arms = ((cx-limb*.8, shoulder[1]-limb),
+                (cx+limb*.8, shoulder[1]-limb))
+        feet = ((cx-12*scale, ground), (cx+12*scale, ground))
+    elif action == "scared":
+        arms = ((cx-limb*.8, shoulder[1]-limb*.25),
+                (cx+limb*.8, shoulder[1]-limb*.25))
+        feet = ((cx-12*scale, ground), (cx+12*scale, ground))
+    elif action == "help":
+        arms = ((cx-limb*.8, shoulder[1]+limb*.1),
+                (cx+limb*1.15, shoulder[1]+limb*.1))
+        feet = ((cx-12*scale, ground), (cx+12*scale, ground))
+    else:
+        arms = ((cx-limb*.7, shoulder[1]+limb*.7),
+                (cx+limb*.7, shoulder[1]+limb*.7))
+        feet = ((cx-12*scale, ground), (cx+12*scale, ground))
+
+    for hand in arms:
+        draw.line((shoulder, hand), fill=white, width=lw)
+        draw.ellipse((hand[0]-3*scale, hand[1]-3*scale,
+                      hand[0]+3*scale, hand[1]+3*scale), fill=white)
+    for foot in feet:
+        draw.line((hip, foot), fill=white, width=lw)
+        draw.line((foot, (foot[0]+8*scale, foot[1])), fill=white, width=lw)
 
 
-def scene_action(index):
-    actions = ["walk", "point", "run", "raise", "walk", "point",
-               "raise", "run", "point", "raise", "walk", "idle"]
+def draw_scene_details(draw, index, t):
+    # Visual symbols change by chapter to avoid one repeated empty skyline.
+    if index in (0, 1):
+        # Phone / public countdown screen
+        draw.rounded_rectangle((35, 92, 170, 170), radius=8, fill=(5, 8, 16), outline=(180, 200, 220), width=2)
+        draw.text((54, 105), "10:00" if index == 0 else "09:00", font=font(25, True), fill=(255, 90, 90))
+        draw.text((52, 142), "REMAIN", font=font(12, True), fill=(235, 240, 250))
+    elif index in (2, 3, 8, 9):
+        # Large glowing sky pattern / signal waves
+        for radius in (28, 48, 68):
+            offset = int(5 * math.sin(t * 2 + radius))
+            draw.ellipse((430-radius-offset, 115-radius-offset,
+                          430+radius+offset, 115+radius+offset),
+                         outline=(170, 215, 250), width=2)
+    elif index in (4, 6, 7):
+        # Road barriers and emergency lights
+        draw.rectangle((35, 240, 160, 252), fill=(180, 55, 48))
+        for xx in range(42, 160, 24):
+            draw.line((xx, 240, xx+12, 252), fill=(245, 220, 180), width=4)
+        draw.ellipse((530, 185, 550, 205), fill=(255, 70, 70))
+    elif index in (5,):
+        # Radio and transmitter
+        draw.rounded_rectangle((430, 145, 570, 225), radius=8, fill=(18, 27, 39), outline=(160, 180, 200), width=2)
+        for yy in range(160, 205, 12):
+            draw.line((450, yy, 520, yy), fill=(90, 180, 170), width=2)
+        draw.ellipse((535, 165, 553, 183), outline=(100, 230, 150), width=3)
+    elif index in (10, 11, 12):
+        # Dawn glow
+        draw.ellipse((435, 75, 520, 160), fill=(255, 205, 130))
+        draw.ellipse((415, 55, 540, 180), outline=(255, 220, 170), width=2)
+
+
+def action_for(index):
+    actions = ["walk", "scared", "point", "raise", "run", "help",
+               "point", "run", "raise", "scared", "raise", "walk", "idle"]
     return actions[index % len(actions)]
 
 
 def render_scene(scene_index, chapter, duration, output_path):
-    action = scene_action(scene_index)
     frames = max(1, int(math.ceil(duration * FPS)))
+    action = action_for(scene_index)
     cmd = [
         "ffmpeg", "-y", "-loglevel", "error",
         "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{WIDTH}x{HEIGHT}",
         "-r", str(FPS), "-i", "-", "-an",
         "-vf", f"scale={FINAL_WIDTH}:{FINAL_HEIGHT}:flags=lanczos,format=yuv420p",
-        "-c:v", "libx264", "-preset", "ultrafast", "-crf", "25",
+        "-c:v", "libx264", "-preset", "ultrafast", "-crf", "24",
         "-movflags", "+faststart", str(output_path)
     ]
     proc = subprocess.Popen(cmd, stdin=subprocess.PIPE)
@@ -229,27 +248,31 @@ def render_scene(scene_index, chapter, duration, output_path):
             t = frame / FPS
             img = Image.new("RGB", (WIDTH, HEIGHT))
             d = ImageDraw.Draw(img)
-            draw_background(d, scene_index, t)
+            draw_gradient(d, scene_index)
+            draw_city(d, scene_index, t)
+            draw_scene_details(d, scene_index, t)
 
-            # Gentle camera drift and character movement across the scene.
-            travel = math.sin(t * 0.42) * 22
+            # Character position and pose change throughout the chapter.
+            travel = math.sin(t * 0.75 + scene_index) * 38
             x = int(WIDTH * 0.48 + travel)
-            ground = 326 + int(2 * math.sin(t * 2))
-            draw_stickman(d, x, ground, 1.05, t, action, 1)
+            ground = 326 + int(3 * math.sin(t * 2.1))
+            draw_stickman(d, x, ground, 1.05, t, action)
 
-            # A second, smaller character appears in selected scenes for interaction.
-            if scene_index in (2, 4, 5, 7, 9):
-                draw_stickman(d, x + 88, ground + 2, 0.72, t + 1.3, "idle", -1)
+            # Add a companion in selected scenes to show interaction.
+            if scene_index in (4, 5, 6, 7, 8, 9, 10):
+                companion_action = "help" if scene_index in (5, 6, 7) else "raise"
+                draw_stickman(d, x + 82, ground + 1, 0.72, t + 1.4,
+                              companion_action, -1, (220, 235, 255))
 
-            # Chapter marker (not full narration subtitles).
-            panel = (22, 18, 618, 69)
-            d.rounded_rectangle(panel, radius=10, fill=(4, 8, 18))
-            d.text((38, 32), chapter.upper()[:52], font=font(18, True), fill=(255, 214, 160))
-            # Subtle moving light particles
-            for p in range(14):
-                px = int((p * 53 + frame * (1 + p % 3)) % WIDTH)
-                py = int(100 + (p * 29) % 190)
-                d.ellipse((px, py, px+2, py+2), fill=(190, 215, 255))
+            # Chapter label
+            d.rounded_rectangle((18, 16, 622, 58), radius=8, fill=(4, 8, 18))
+            d.text((32, 28), chapter.upper()[:62], font=font(15, True), fill=(255, 215, 160))
+
+            # Small moving particles add depth during the sky event.
+            for p in range(12):
+                px = int((p * 57 + frame * (1 + p % 3)) % WIDTH)
+                py = int(90 + (p * 31) % 145)
+                d.ellipse((px, py, px+2, py+2), fill=(185, 215, 245))
             proc.stdin.write(img.tobytes())
     finally:
         if proc.stdin:
@@ -259,61 +282,72 @@ def render_scene(scene_index, chapter, duration, output_path):
         raise subprocess.CalledProcessError(code, cmd)
 
 
-def srt_time(seconds):
-    ms = int(round(seconds * 1000))
-    h, ms = divmod(ms, 3600000)
-    m, ms = divmod(ms, 60000)
-    s, ms = divmod(ms, 1000)
-    return f"{h:02}:{m:02}:{s:02},{ms:03}"
-
-
 def main():
     if not shutil.which("ffmpeg"):
         raise SystemExit("ffmpeg must be installed on the GitHub runner.")
 
-    scenes = build_story()
     narration_parts = []
     subtitles = []
     elapsed = 0.0
     clips = []
 
-    # Clipchamp will create the final voiceover from this text file.
-    for idx, (chapter, paragraph) in enumerate(scenes):
+    # Keep the full story intact. The requested target is a minimum pacing goal;
+    # no repeated filler paragraphs are added to inflate the script.
+    for idx, (chapter, paragraph) in enumerate(CHAPTERS):
         narration_parts.append(f"{chapter}\n{paragraph}")
         words = len(paragraph.split())
-        duration = max(18.0, words / 145 * 60)
+        duration = max(24.0, words / 145 * 60)
         clip = WORK / f"scene_{idx+1:02}.mp4"
-        print(f"Rendering animated scene {idx+1}/{len(scenes)}: {chapter} ({duration:.1f}s)", flush=True)
+        print(
+            f"Rendering scene {idx+1}/{len(CHAPTERS)}: {chapter} "
+            f"({duration:.1f}s)",
+            flush=True
+        )
         render_scene(idx, chapter, duration, clip)
         clips.append(clip)
         subtitles.append((elapsed, elapsed + duration, chapter, paragraph))
         elapsed += duration
 
     concat = WORK / "concat.txt"
-    concat.write_text("".join(f"file '{p.as_posix()}'\n" for p in clips), encoding="utf-8")
+    concat.write_text(
+        "".join(f"file '{p.as_posix()}'\n" for p in clips),
+        encoding="utf-8"
+    )
     silent_video = OUT / "animated_story_silent.mp4"
-    run(["ffmpeg", "-y", "-loglevel", "error", "-f", "concat", "-safe", "0",
-         "-i", str(concat), "-c", "copy", "-movflags", "+faststart", str(silent_video)])
+    run([
+        "ffmpeg", "-y", "-loglevel", "error", "-f", "concat", "-safe", "0",
+        "-i", str(concat), "-c", "copy", "-movflags", "+faststart",
+        str(silent_video)
+    ])
 
+    # Each chapter is clearly separated for easier Clipchamp text-to-speech.
     narration = OUT / "narration_for_clipchamp.txt"
-    narration.write_text(TITLE + "\n\n" + "\n\n".join(narration_parts), encoding="utf-8")
+    narration.write_text(
+        TITLE + "\n\n" + "\n\n".join(narration_parts),
+        encoding="utf-8"
+    )
 
     srt = OUT / "captions.srt"
     with srt.open("w", encoding="utf-8") as f:
         for n, (start, end, chapter, paragraph) in enumerate(subtitles, 1):
-            f.write(f"{n}\n{srt_time(start)} --> {srt_time(end)}\n")
-            f.write(chapter.upper() + "\n" + paragraph + "\n\n")
+            f.write(
+                f"{n}\n{srt_time(start)} --> {srt_time(end)}\n"
+                f"{chapter.upper()}\n{paragraph}\n\n"
+            )
 
-    (OUT / "video_info.txt").write_text(
-        f"Title: {TITLE}\nDuration: {elapsed/60:.1f} minutes\n"
+    info = (
+        f"Title: {TITLE}\n"
+        f"Duration: {elapsed/60:.1f} minutes at 145 words per minute\n"
         f"Resolution: {FINAL_WIDTH}x{FINAL_HEIGHT}\n"
-        f"Animation: procedural 2D stickman character animation at {FPS} fps, upscaled\n"
-        "Narration: generate using Clipchamp Text to speech\n"
-        "Audio: add Clipchamp narration and music before final export\n",
-        encoding="utf-8"
+        f"Animation: procedural 2D stickman animation at {FPS} fps, upscaled\n"
+        "Narration: generate chapter by chapter using Clipchamp Text to speech\n"
+        "Audio: add narration and music in Clipchamp before final export\n"
     )
+    (OUT / "video_info.txt").write_text(info, encoding="utf-8")
+
     print(f"SUCCESS: {silent_video} ({elapsed/60:.1f} minutes)", flush=True)
     print(f"NARRATION: {narration}", flush=True)
+    print(f"CAPTIONS: {srt}", flush=True)
 
 
 if __name__ == "__main__":
