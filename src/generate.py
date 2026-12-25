@@ -3,9 +3,8 @@ from __future__ import annotations
 import math
 import os
 import random
-import re
+import shutil
 import subprocess
-import sys
 import wave
 from pathlib import Path
 
@@ -14,77 +13,50 @@ from PIL import Image, ImageDraw, ImageFont
 ROOT = Path(__file__).resolve().parents[1]
 WORK = ROOT / "work"
 OUT = ROOT / "output"
-WIDTH, HEIGHT, FPS = 1280, 720, 24
 
-TITLE = os.environ.get("STORY_TITLE", "The Last Light")
-TARGET_MINUTES = max(10, min(20, int(os.environ.get("TARGET_MINUTES", "10"))))
-VOICE = os.environ.get("STORY_VOICE", "en-us")
+# Render a lightweight 2D animation at a low internal resolution, then upscale.
+WIDTH, HEIGHT, FPS = 640, 360, 8
+FINAL_WIDTH, FINAL_HEIGHT = 1280, 720
+
+TITLE = os.environ.get("STORY_TITLE", "The Last Light").strip() or "The Last Light"
+TARGET_MINUTES = max(5, min(20, int(os.environ.get("TARGET_MINUTES", "10"))))
 SEED = sum(ord(c) for c in TITLE)
 random.seed(SEED)
 
 WORK.mkdir(exist_ok=True)
 OUT.mkdir(exist_ok=True)
 
+CHAPTERS = [
+    ("The ordinary morning",
+     "The city woke beneath a pale morning sky. Buses rolled through familiar streets, shopkeepers lifted their shutters, and families made plans for the evening. Alex was halfway to work when every screen in the city flickered at once. For one strange second, every clock showed the same impossible message: ten minutes remain. People laughed, thinking it was a prank. Then the power went out, and the laughter stopped."),
+    ("The warning",
+     "Phones began ringing across the city. A calm emergency broadcast repeated the same warning, but no one could explain what was coming. Alex called home. The connection broke before the call could finish. Around the streets, strangers stared at the sky as a dark line spread across the clouds. The countdown continued. Alex decided to reach home, even as the roads filled with frightened people."),
+    ("A city in panic",
+     "Traffic locked every major road. Some people ran toward the hills, while others searched for loved ones. Alex helped an elderly neighbour across a fallen sign and guided a lost child toward a community shelter. The warning had given everyone a deadline, but it had not told them what to do. In the middle of the confusion, helping one person became the only thing that made sense."),
+    ("The impossible signal",
+     "A public screen suddenly came back to life. It showed a map covered in bright points, each one representing a place where people were still connected to the emergency network. A message followed: the signal was not a countdown to an explosion. It was a countdown to a global shutdown. No one knew whether the message was genuine, but Alex noticed one location pulsing more brightly than the others."),
+    ("The journey",
+     "Alex and the child followed the signal through quiet side streets. Above them, the clouds twisted into a vast spiral. Windows reflected a strange silver light. At every corner they met people making difficult choices: some searched for family, some offered shelter, and some simply stood still. The city felt unfamiliar, but small acts of courage kept appearing in the darkness."),
+    ("The people underground",
+     "The signal led them to an old underground station. Inside, volunteers had gathered people around a battery-powered radio. An engineer explained that the network had detected an unknown event affecting every communication system on Earth. The shutdown might last seconds or it might never end. The only useful information was coming from a remote relay station beyond the city."),
+    ("The final message",
+     "The engineer played a recording from the relay station. A scientist said the event could be stopped, but only if someone restored a manual connection before the countdown reached zero. The route was dangerous, and the station was already losing power. Alex looked at the people gathered underground. No one could promise success. Still, the group decided that doing nothing was not an option."),
+    ("Across the dark",
+     "Alex, the engineer and two volunteers crossed the city carrying a portable power unit. Streetlights faded one by one. The sky grew brighter, not darker, as if dawn were rising in the wrong direction. They helped one another over broken walls and through flooded tunnels. Every obstacle cost time. Every time someone stumbled, another person reached back to help."),
+    ("The relay station",
+     "At last they reached the relay station on a hill above the city. Its doors were locked, and the control room was almost dark. The engineer opened the emergency panel while Alex connected the power unit. A warning appeared on the screen: the manual connection would work only once. The group had seconds to decide whether to trust the message and complete the circuit."),
+    ("The choice",
+     "Alex remembered the people in the station below, the child waiting for family, and the strangers who had chosen to help. The engineer gave the signal. Alex pulled the lever. For a moment, the entire world seemed to hold its breath. Then the relay lights came alive, one after another, sending a pulse across the map."),
+    ("After the silence",
+     "The countdown reached zero. Nothing exploded. The strange light slowly faded from the clouds, and distant power grids began to return. Phones rang, radios crackled and people heard familiar voices again. The world had not disappeared. It had come frighteningly close to losing the systems people depended on, and it had been saved by cooperation rather than one perfect hero."),
+    ("What remains",
+     "Years later, people still told stories about those ten minutes. Some remembered the fear; others remembered the strangers who became friends. Alex remembered the simple lesson at the centre of it all: when the future becomes uncertain, the choices people make for one another still matter. The countdown had ended, but the story of what humanity could do together was only beginning.")
+]
 
-def run(command):
+
+def run(command, **kwargs):
     print("+", " ".join(map(str, command)), flush=True)
-    subprocess.run(command, check=True)
-
-
-def clean_title(value):
-    return re.sub(r"\s+", " ", value).strip()[:140]
-
-
-def make_story(title, target_minutes):
-    """Offline narrative builder: no external API or model required."""
-    title = clean_title(title)
-    lead = [
-        f"No one understood what the title '{title}' would come to mean.",
-        "At first, the world carried on as if nothing had changed.",
-        "But beneath the familiar noise of everyday life, something extraordinary was beginning.",
-    ]
-    chapters = [
-        ("The ordinary morning", "The day began with small, ordinary details: distant traffic, warm windows, hurried footsteps and people thinking about tomorrow. In a quiet corner of the city, one person noticed a detail that everyone else had overlooked. It was not dramatic. It was simply out of place, and that made it impossible to forget."),
-        ("A signal in the distance", "By midday, the strange detail had become a pattern. Messages arrived from different places, each describing the same unexplained event in a different way. Experts searched for a simple explanation. Neighbours shared rumours. The person who had noticed it first began collecting every clue, convinced that the answers belonged together."),
-        ("The first decision", "There were two choices: ignore the evidence and protect a comfortable routine, or step into uncertainty and find out what was happening. The decision seemed small, but it changed everything that followed. A trusted friend offered help, and together they began a journey through places that suddenly felt unfamiliar."),
-        ("Beyond the familiar", "Outside the familiar streets, the scale of the mystery became clear. Empty stations, silent screens and strange lights made the world feel larger and more fragile. Every discovery answered one question and opened another. The travellers learned that courage was not the absence of fear; it was the decision to keep moving while fear was present."),
-        ("The hidden explanation", "An old record revealed that the event had a history. It had been misunderstood, hidden in plain sight and passed from one generation to the next as a warning. The record did not provide an easy solution. It offered a responsibility: understand the truth, share it carefully and decide what should happen next."),
-        ("A difficult alliance", "People who had disagreed for years were suddenly forced to listen to one another. Their skills were different, their motives were not always pure, and trust did not arrive quickly. Yet each person held a piece of the answer. When they combined what they knew, the mystery began to take a shape that no one could have discovered alone."),
-        ("The cost of knowing", "The closer the group came to the truth, the more they had to leave behind. Old plans no longer made sense. Some relationships grew stronger; others broke under the pressure. The central character began to understand that knowledge was not valuable merely because it was powerful. It mattered because of what people chose to do with it."),
-        ("The turning point", "Then came the moment when waiting was no longer possible. A final clue connected the beginning to the end, revealing that the outcome depended on a choice made by ordinary people. There was no perfect option and no guarantee of success. The group had one chance to act together, honestly and without certainty."),
-        ("The final journey", "They moved toward the place where the story had quietly been leading them. The landscape seemed to hold its breath. Every sound felt important: a door closing, a distant voice, the rhythm of footsteps. The character remembered the people who had helped along the way and understood that none of them had reached this point alone."),
-        ("The choice", "At the centre of the mystery, the truth was simpler and more difficult than anyone expected. The answer could not erase every loss or restore every old certainty. It could only create a possibility. The character looked at the others, considered what they had learned, and made the choice that reflected not fear, but responsibility."),
-        ("After the silence", "For a while, nothing happened. Then one small sign suggested that the decision had mattered. People began to speak again. Lights appeared in distant windows. The world did not become perfect, and the past did not disappear, but a future that had seemed impossible was now within reach."),
-        ("What remains", "Years later, people would tell different versions of the story. Some would remember the mystery; others would remember the journey or the difficult choice. The central lesson remained: the future is rarely shaped by one spectacular moment alone. It is built from attention, cooperation, sacrifice and the courage to act when the ending is unknown."),
-    ]
-
-    # Approximate 10–20 minute narration using offline text. Expand each chapter
-    # with title-specific refrains so duration is predictable without an API.
-    target_words = int(target_minutes * 145)
-    base = " ".join(lead)
-    chosen = []
-    for name, paragraph in chapters:
-        chosen.append((name, paragraph))
-    current_words = len((base + " " + " ".join(p for _, p in chosen)).split())
-    expansion = [
-        f"The meaning of {title} became clearer with every conversation. People remembered details they had once dismissed, and small acts of kindness began to matter more than grand promises.",
-        "The group paused often to compare what they knew. They wrote down facts, questioned assumptions and made room for the possibility that their first interpretation was wrong.",
-        "Outside, the light changed slowly. The world continued to move, but the people in this story had begun to see it differently. They understood that a meaningful answer required patience.",
-        "No one could promise that the next step would be easy. Still, they chose to move forward together, carrying both the lessons of the past and the responsibility of the present.",
-    ]
-    while current_words < target_words:
-        for i, (name, paragraph) in enumerate(chosen):
-            extra = expansion[i % len(expansion)]
-            chosen[i] = (name, paragraph + " " + extra)
-            current_words += len(extra.split())
-            if current_words >= target_words:
-                break
-
-    result = []
-    result.append(("Opening", f"{title}. " + " ".join(lead)))
-    result.extend(chosen)
-    result.append(("Closing", f"And that is the story of {title}. The ending is not simply a final page. It is an invitation to think about the choices that shape every beginning."))
-    return result
+    subprocess.run(command, check=True, **kwargs)
 
 
 def font(size, bold=False):
@@ -94,15 +66,14 @@ def font(size, bold=False):
         "/usr/share/fonts/truetype/liberation2/LiberationSans-Bold.ttf" if bold else
         "/usr/share/fonts/truetype/liberation2/LiberationSans-Regular.ttf",
     ]
-    for path in candidates:
-        if Path(path).exists():
-            return ImageFont.truetype(path, size)
+    for p in candidates:
+        if Path(p).exists():
+            return ImageFont.truetype(p, size)
     return ImageFont.load_default()
 
 
-def wrap_text(draw, text, fnt, max_width):
-    words = text.split()
-    lines, line = [], ""
+def wrap(draw, text, fnt, max_width):
+    words, lines, line = text.split(), [], ""
     for word in words:
         test = (line + " " + word).strip()
         if draw.textbbox((0, 0), test, font=fnt)[2] <= max_width:
@@ -116,63 +87,176 @@ def wrap_text(draw, text, fnt, max_width):
     return lines
 
 
-def draw_scene(index, title, chapter, paragraph):
-    rng = random.Random(SEED + index * 97)
-    palettes = [
-        ((9, 16, 38), (48, 66, 112)),
-        ((25, 18, 48), (111, 57, 89)),
-        ((8, 43, 58), (42, 105, 113)),
-        ((46, 28, 26), (142, 83, 55)),
+def build_story():
+    # Aim for a useful narration length. Expand with varied, story-relevant beats.
+    target_words = TARGET_MINUTES * 145
+    scenes = [(name, text) for name, text in CHAPTERS]
+    additions = [
+        "Around them, the city changed by the minute. Familiar places became strange, and every new sound made people look toward the horizon. Alex kept moving, because stopping meant giving fear too much room.",
+        "The people they met did not agree about what was happening. Some were certain they understood it; others admitted they were afraid. The group learned to separate what they knew from what they only hoped was true.",
+        "A small decision made a larger difference than anyone expected. Someone shared a bottle of water, someone else carried a bag, and another person stayed behind to guide families toward safety. These ordinary choices became the strength of the journey.",
+        "Alex thought about how quickly an ordinary day could become unforgettable. The people in the streets had different lives and different worries, but the same uncertain future now connected them.",
     ]
-    top, bottom = palettes[index % len(palettes)]
-    img = Image.new("RGB", (WIDTH, HEIGHT))
-    pix = img.load()
+    count = sum(len(p.split()) for _, p in scenes)
+    i = 0
+    while count < target_words:
+        name, paragraph = scenes[i % len(scenes)]
+        extra = additions[i % len(additions)]
+        scenes[i % len(scenes)] = (name, paragraph + " " + extra)
+        count += len(extra.split())
+        i += 1
+    return scenes
+
+
+def draw_background(draw, scene_index, t):
+    palettes = [
+        ((15, 25, 48), (79, 92, 126)),
+        ((32, 22, 46), (126, 67, 77)),
+        ((8, 38, 54), (49, 102, 111)),
+        ((37, 28, 29), (132, 82, 58)),
+    ]
+    top, bottom = palettes[scene_index % len(palettes)]
     for y in range(HEIGHT):
-        t = y / HEIGHT
-        c = tuple(int(top[k] * (1-t) + bottom[k] * t) for k in range(3))
-        for x in range(WIDTH):
-            pix[x, y] = c
+        f = y / HEIGHT
+        c = tuple(int(top[k] * (1-f) + bottom[k] * f) for k in range(3))
+        draw.line((0, y, WIDTH, y), fill=c)
 
-    d = ImageDraw.Draw(img, "RGBA")
-    # Stars / dust
-    for _ in range(150):
-        x, y = rng.randrange(WIDTH), rng.randrange(HEIGHT)
-        r = rng.choice([1, 1, 2, 3])
-        d.ellipse((x-r, y-r, x+r, y+r), fill=(230, 235, 255, rng.randrange(45, 150)))
-
-    # Stylised skyline and glowing horizon
-    horizon = 485 + rng.randrange(-25, 26)
-    d.ellipse((780, 90, 1120, 430), fill=(255, 194, 130, 28))
-    d.rectangle((0, horizon, WIDTH, HEIGHT), fill=(7, 10, 23, 230))
+    # Distant moon / glow and layered skyline
+    glow_x = int(480 + 18 * math.sin(t * 0.35 + scene_index))
+    draw.ellipse((glow_x-52, 35, glow_x+52, 139), fill=(255, 204, 145))
+    draw.ellipse((glow_x-68, 19, glow_x+68, 155), outline=(255, 220, 180), width=2)
+    horizon = 245
     x = 0
+    rng = random.Random(SEED + scene_index * 31)
     while x < WIDTH:
-        w = rng.randrange(45, 115)
-        h = rng.randrange(70, 240)
-        d.rectangle((x, horizon-h, x+w, horizon), fill=(10, 15, 31, 245))
-        for wx in range(x+9, x+w-5, 17):
-            for wy in range(horizon-h+15, horizon-10, 24):
-                if rng.random() > .55:
-                    d.rectangle((wx, wy, wx+5, wy+8), fill=(255, 207, 130, 145))
-        x += w + rng.randrange(3, 12)
+        w = rng.randint(25, 64)
+        h = rng.randint(45, 145)
+        draw.rectangle((x, horizon-h, x+w, horizon), fill=(13, 19, 34))
+        for wx in range(x+5, x+w-3, 10):
+            for wy in range(horizon-h+10, horizon-7, 15):
+                if rng.random() > 0.48:
+                    draw.rectangle((wx, wy, wx+3, wy+5), fill=(255, 202, 125))
+        x += w + 4
+    draw.rectangle((0, horizon, WIDTH, HEIGHT), fill=(12, 17, 28))
+    # Ground perspective lines
+    for j in range(7):
+        y = horizon + 15 + j*j*2
+        draw.line((0, y, WIDTH, y), fill=(37, 46, 61), width=1)
 
-    # Foreground silhouette
-    cx = 640 + rng.randrange(-80, 81)
-    d.ellipse((cx-35, horizon-118, cx+35, horizon-48), fill=(3, 5, 15, 255))
-    d.polygon([(cx-25, horizon-55), (cx+25, horizon-55),
-               (cx+65, HEIGHT), (cx-65, HEIGHT)], fill=(3, 5, 15, 255))
 
-    # Cinematic title panel
-    d.rounded_rectangle((64, 48, 1216, 245), radius=26, fill=(2, 6, 18, 155),
-                        outline=(255, 255, 255, 45), width=2)
-    title_font = font(42, True)
-    chapter_font = font(27, True)
-    body_font = font(22)
-    d.text((100, 78), title[:68], font=title_font, fill=(255, 255, 255, 255))
-    d.text((100, 145), chapter.upper(), font=chapter_font, fill=(255, 205, 139, 255))
-    lines = wrap_text(d, paragraph, body_font, 1050)
-    preview = " ".join(lines[:2])
-    d.text((100, 195), preview[:125], font=body_font, fill=(224, 231, 245, 245))
-    return img
+def draw_stickman(draw, x, ground, scale, phase, action, facing=1):
+    """Draw one expressive white stickman with animated limbs."""
+    head_r = int(13 * scale)
+    torso = 43 * scale
+    leg = 35 * scale
+    arm = 29 * scale
+    bob = math.sin(phase * 2) * 2.5 * scale
+    head_y = ground - torso - leg - head_r*2 + bob
+    cx = x
+    white = (247, 249, 255)
+    outline = (18, 24, 38)
+    width = max(3, int(5 * scale))
+
+    # Head and face
+    draw.ellipse((cx-head_r, head_y, cx+head_r, head_y+head_r*2),
+                 fill=white, outline=outline, width=max(1, int(2*scale)))
+    eye_y = head_y + head_r*0.85
+    eye_x = cx + facing * head_r * 0.35
+    draw.ellipse((eye_x-2*scale, eye_y-2*scale, eye_x+1*scale, eye_y+1*scale), fill=outline)
+    draw.arc((cx-5*scale, head_y+head_r*0.85, cx+6*scale, head_y+head_r*1.55),
+             start=15, end=150, fill=outline, width=max(1, int(1.5*scale)))
+
+    shoulder = (cx, head_y + head_r*2 + 2*scale)
+    hip = (cx, shoulder[1] + torso)
+    draw.line((shoulder, hip), fill=white, width=width)
+
+    swing = math.sin(phase * 2.5)
+    if action == "run":
+        left_arm = (cx - arm*0.65, shoulder[1] + swing*arm*0.65)
+        right_arm = (cx + arm*0.65, shoulder[1] - swing*arm*0.65)
+        left_foot = (cx - leg*0.75, ground - max(0, swing)*leg*0.55)
+        right_foot = (cx + leg*0.75, ground - max(0, -swing)*leg*0.55)
+    elif action == "point":
+        left_arm = (cx - arm*0.55, shoulder[1] + arm*0.55)
+        right_arm = (cx + arm*1.35, shoulder[1] - arm*0.65)
+        left_foot, right_foot = (cx-13*scale, ground), (cx+13*scale, ground)
+    elif action == "raise":
+        left_arm = (cx - arm*0.9, shoulder[1] - arm*0.95)
+        right_arm = (cx + arm*0.9, shoulder[1] - arm*0.95)
+        left_foot, right_foot = (cx-13*scale, ground), (cx+13*scale, ground)
+    elif action == "walk":
+        left_arm = (cx - arm*0.7, shoulder[1] - swing*arm*0.45)
+        right_arm = (cx + arm*0.7, shoulder[1] + swing*arm*0.45)
+        left_foot = (cx - 12*scale - swing*leg*0.45, ground - max(0, swing)*leg*0.35)
+        right_foot = (cx + 12*scale + swing*leg*0.45, ground - max(0, -swing)*leg*0.35)
+    else:
+        left_arm = (cx - arm*0.65, shoulder[1] + arm*0.75)
+        right_arm = (cx + arm*0.65, shoulder[1] + arm*0.75)
+        left_foot, right_foot = (cx-13*scale, ground), (cx+13*scale, ground)
+
+    draw.line((shoulder, left_arm), fill=white, width=width)
+    draw.line((shoulder, right_arm), fill=white, width=width)
+    draw.ellipse((left_arm[0]-3*scale, left_arm[1]-3*scale,
+                  left_arm[0]+3*scale, left_arm[1]+3*scale), fill=white)
+    draw.ellipse((right_arm[0]-3*scale, right_arm[1]-3*scale,
+                  right_arm[0]+3*scale, right_arm[1]+3*scale), fill=white)
+    draw.line((hip, left_foot), fill=white, width=width)
+    draw.line((hip, right_foot), fill=white, width=width)
+    draw.line((left_foot, (left_foot[0]+8*scale, left_foot[1])), fill=white, width=width)
+    draw.line((right_foot, (right_foot[0]+8*scale, right_foot[1])), fill=white, width=width)
+
+
+def scene_action(index):
+    actions = ["walk", "point", "run", "raise", "walk", "point",
+               "raise", "run", "point", "raise", "walk", "idle"]
+    return actions[index % len(actions)]
+
+
+def render_scene(scene_index, chapter, duration, output_path):
+    action = scene_action(scene_index)
+    frames = max(1, int(math.ceil(duration * FPS)))
+    cmd = [
+        "ffmpeg", "-y", "-loglevel", "error",
+        "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{WIDTH}x{HEIGHT}",
+        "-r", str(FPS), "-i", "-", "-an",
+        "-vf", f"scale={FINAL_WIDTH}:{FINAL_HEIGHT}:flags=lanczos,format=yuv420p",
+        "-c:v", "libx264", "-preset", "ultrafast", "-crf", "25",
+        "-movflags", "+faststart", str(output_path)
+    ]
+    proc = subprocess.Popen(cmd, stdin=subprocess.PIPE)
+    try:
+        for frame in range(frames):
+            t = frame / FPS
+            img = Image.new("RGB", (WIDTH, HEIGHT))
+            d = ImageDraw.Draw(img)
+            draw_background(d, scene_index, t)
+
+            # Gentle camera drift and character movement across the scene.
+            travel = math.sin(t * 0.42) * 22
+            x = int(WIDTH * 0.48 + travel)
+            ground = 326 + int(2 * math.sin(t * 2))
+            draw_stickman(d, x, ground, 1.05, t, action, 1)
+
+            # A second, smaller character appears in selected scenes for interaction.
+            if scene_index in (2, 4, 5, 7, 9):
+                draw_stickman(d, x + 88, ground + 2, 0.72, t + 1.3, "idle", -1)
+
+            # Chapter marker (not full narration subtitles).
+            panel = (22, 18, 618, 69)
+            d.rounded_rectangle(panel, radius=10, fill=(4, 8, 18))
+            d.text((38, 32), chapter.upper()[:52], font=font(18, True), fill=(255, 214, 160))
+            # Subtle moving light particles
+            for p in range(14):
+                px = int((p * 53 + frame * (1 + p % 3)) % WIDTH)
+                py = int(100 + (p * 29) % 190)
+                d.ellipse((px, py, px+2, py+2), fill=(190, 215, 255))
+            proc.stdin.write(img.tobytes())
+    finally:
+        if proc.stdin:
+            proc.stdin.close()
+    code = proc.wait()
+    if code:
+        raise subprocess.CalledProcessError(code, cmd)
 
 
 def srt_time(seconds):
@@ -183,115 +267,53 @@ def srt_time(seconds):
     return f"{h:02}:{m:02}:{s:02},{ms:03}"
 
 
-def make_ambient(path, duration):
-    # Quiet original ambient bed synthesized locally; no third-party recording.
-    rate = 22050
-    frames = int(rate * duration)
-    with wave.open(str(path), "wb") as wav:
-        wav.setnchannels(1)
-        wav.setsampwidth(2)
-        wav.setframerate(rate)
-        chunk = 8192
-        for start in range(0, frames, chunk):
-            data = bytearray()
-            for n in range(start, min(start + chunk, frames)):
-                t = n / rate
-                fade = min(1.0, t / 4, max(0.0, (duration - t) / 5))
-                sample = (math.sin(2*math.pi*110*t) * 0.012 +
-                          math.sin(2*math.pi*164.8*t) * 0.008 +
-                          math.sin(2*math.pi*220*t) * 0.004) * fade
-                value = int(max(-1, min(1, sample)) * 32767)
-                data.extend(value.to_bytes(2, "little", signed=True))
-            wav.writeframes(data)
-
-
 def main():
-    title = clean_title(TITLE)
-    if not title:
-        raise SystemExit("A story title is required.")
+    if not shutil.which("ffmpeg"):
+        raise SystemExit("ffmpeg must be installed on the GitHub runner.")
 
-    if not shutil_which("ffmpeg") or not shutil_which("espeak-ng"):
-        raise SystemExit("ffmpeg and espeak-ng must be installed.")
-
-    chapters = make_story(title, TARGET_MINUTES)
-    clips = []
+    scenes = build_story()
+    narration_parts = []
     subtitles = []
     elapsed = 0.0
+    clips = []
 
-    for idx, (chapter, paragraph) in enumerate(chapters, start=1):
-        print(f"Creating scene {idx}/{len(chapters)}: {chapter}", flush=True)
-        text_path = WORK / f"scene_{idx:02}.txt"
-        audio_path = WORK / f"scene_{idx:02}.wav"
-        image_path = WORK / f"scene_{idx:02}.png"
-        clip_path = WORK / f"scene_{idx:02}.mp4"
-
-        text_path.write_text(paragraph, encoding="utf-8")
-        run(["espeak-ng", "-v", VOICE, "-s", "145", "-p", "42",
-             "-a", "165", "-f", str(text_path), "-w", str(audio_path)])
-
-        with wave.open(str(audio_path), "rb") as w:
-            duration = w.getnframes() / float(w.getframerate())
-
-        draw_scene(idx, title, chapter, paragraph).save(image_path)
-        frames = max(1, math.ceil(duration * FPS))
-        run([
-            "ffmpeg", "-y", "-loglevel", "error",
-            "-loop", "1", "-framerate", str(FPS), "-i", str(image_path),
-            "-i", str(audio_path),
-            "-vf", f"scale={WIDTH}:{HEIGHT},zoompan=z='min(zoom+0.00035,1.08)':d={frames}:s={WIDTH}x{HEIGHT}:fps={FPS},format=yuv420p",
-            "-t", f"{duration:.3f}", "-r", str(FPS),
-            "-c:v", "libx264", "-preset", "veryfast", "-crf", "24",
-            "-c:a", "aac", "-b:a", "128k", "-shortest", str(clip_path)
-        ])
-        clips.append(clip_path)
+    # Clipchamp will create the final voiceover from this text file.
+    for idx, (chapter, paragraph) in enumerate(scenes):
+        narration_parts.append(f"{chapter}\n{paragraph}")
+        words = len(paragraph.split())
+        duration = max(18.0, words / 145 * 60)
+        clip = WORK / f"scene_{idx+1:02}.mp4"
+        print(f"Rendering animated scene {idx+1}/{len(scenes)}: {chapter} ({duration:.1f}s)", flush=True)
+        render_scene(idx, chapter, duration, clip)
+        clips.append(clip)
         subtitles.append((elapsed, elapsed + duration, chapter, paragraph))
         elapsed += duration
 
-    concat_file = WORK / "concat.txt"
-    concat_file.write_text("".join(f"file '{p.as_posix()}'\n" for p in clips), encoding="utf-8")
-    silent_video = WORK / "video.mp4"
+    concat = WORK / "concat.txt"
+    concat.write_text("".join(f"file '{p.as_posix()}'\n" for p in clips), encoding="utf-8")
+    silent_video = OUT / "animated_story_silent.mp4"
     run(["ffmpeg", "-y", "-loglevel", "error", "-f", "concat", "-safe", "0",
-         "-i", str(concat_file), "-c", "copy", str(silent_video)])
+         "-i", str(concat), "-c", "copy", "-movflags", "+faststart", str(silent_video)])
+
+    narration = OUT / "narration_for_clipchamp.txt"
+    narration.write_text(TITLE + "\n\n" + "\n\n".join(narration_parts), encoding="utf-8")
 
     srt = OUT / "captions.srt"
     with srt.open("w", encoding="utf-8") as f:
-        for number, (start, end, chapter, paragraph) in enumerate(subtitles, start=1):
-            # One readable caption block per chapter, timed to the scene.
-            f.write(f"{number}\n{srt_time(start)} --> {srt_time(end)}\n")
-            f.write(chapter.upper() + "\n")
-            f.write(paragraph + "\n\n")
+        for n, (start, end, chapter, paragraph) in enumerate(subtitles, 1):
+            f.write(f"{n}\n{srt_time(start)} --> {srt_time(end)}\n")
+            f.write(chapter.upper() + "\n" + paragraph + "\n\n")
 
-    ambient = WORK / "ambient.wav"
-    make_ambient(ambient, elapsed + 2)
-    final_video = OUT / "animated_story.mp4"
-    run([
-        "ffmpeg", "-y", "-loglevel", "error",
-        "-i", str(silent_video), "-i", str(ambient),
-        "-vf", f"subtitles={srt.as_posix()}:force_style='FontName=DejaVu Sans,FontSize=20,PrimaryColour=&H00FFFFFF,OutlineColour=&H80000000,BorderStyle=1,Outline=2,Shadow=1,Alignment=2,MarginV=38'",
-        "-filter_complex", "[0:a]volume=1.0[narr];[1:a]volume=0.28[bed];[narr][bed]amix=inputs=2:duration=first:dropout_transition=2[a]",
-        "-map", "0:v", "-map", "[a]",
-        "-c:v", "libx264", "-preset", "veryfast", "-crf", "23",
-        "-c:a", "aac", "-b:a", "160k", "-movflags", "+faststart",
-        "-shortest", str(final_video)
-    ])
-
-    (OUT / "story.txt").write_text(
-        title + "\n\n" + "\n\n".join(f"{h}\n{p}" for h, p in chapters),
-        encoding="utf-8"
-    )
     (OUT / "video_info.txt").write_text(
-        f"Title: {title}\nDuration: {elapsed/60:.1f} minutes\n"
-        f"Resolution: {WIDTH}x{HEIGHT}\nFPS: {FPS}\n"
-        "Narration: espeak-ng offline voice\n"
-        "Visuals: original procedural illustrations with slow camera movement\n",
+        f"Title: {TITLE}\nDuration: {elapsed/60:.1f} minutes\n"
+        f"Resolution: {FINAL_WIDTH}x{FINAL_HEIGHT}\n"
+        f"Animation: procedural 2D stickman character animation at {FPS} fps, upscaled\n"
+        "Narration: generate using Clipchamp Text to speech\n"
+        "Audio: add Clipchamp narration and music before final export\n",
         encoding="utf-8"
     )
-    print(f"SUCCESS: {final_video} ({elapsed/60:.1f} minutes)", flush=True)
-
-
-def shutil_which(name):
-    import shutil
-    return shutil.which(name)
+    print(f"SUCCESS: {silent_video} ({elapsed/60:.1f} minutes)", flush=True)
+    print(f"NARRATION: {narration}", flush=True)
 
 
 if __name__ == "__main__":
